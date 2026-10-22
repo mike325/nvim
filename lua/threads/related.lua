@@ -330,10 +330,22 @@ function M.alternate_test(thread_args, async)
 
     -- TODO: look into tst/test directory for the same name
     local test_patterns = {
+        '^[tT][eE][sS][tT][_%.]',
         '[_%.]spec%.' .. buf_ext .. '$',
-        '^[tT][eE][sS][tT][_%.]' .. base_bufname,
         '[%._][tT][eE][sS][tT]%.' .. buf_ext .. '$',
     }
+
+    if buf_ext == 'c' then
+        vim.list_extend(test_patterns, {
+            '[_%.]spec%.cpp$',
+            '[%._][tT][eE][sS][tT]%.cpp$',
+        })
+    elseif buf_ext == 'cpp' then
+        vim.list_extend(test_patterns, {
+            '[_%.]spec%.c$',
+            '[%._][tT][eE][sS][tT]%.c$',
+        })
+    end
 
     local blacklist = {
         ['.git'] = true,
@@ -355,35 +367,39 @@ function M.alternate_test(thread_args, async)
     end
 
     if extensions[buf_ext] then
-        local function find_test(filename)
-            for _, pattern in ipairs(test_patterns) do
-                if filename:match(pattern) then
-                    return true
-                end
-            end
-            return false
-        end
-
         local src_name
+        local filter_func
         if is_test(base_bufname) then
             src_name = vim.fs.basename(bufname)
             for _, pattern in ipairs(test_patterns) do
                 src_name = src_name:gsub(pattern, '')
             end
-            src_name = src_name .. '.' .. buf_ext
+            src_name = src_name:gsub('%.' .. buf_ext .. '$', '')
+            filter_func = function(filename)
+                return require('utils.files').filename(filename) == src_name
+                    and (
+                        vim.endswith(filename, buf_ext)
+                        or (buf_ext == 'c' and vim.endswith(filename, 'cpp'))
+                        or (buf_ext == 'cpp' and vim.endswith(filename, 'c'))
+                    )
+            end
         else
             for idx, pattern in ipairs(test_patterns) do
                 if pattern:sub(1, 1) ~= '^' then
                     test_patterns[idx] = base_bufname:gsub('%.' .. buf_ext .. '$', '') .. pattern
+                else
+                    test_patterns[idx] = pattern .. base_bufname
                 end
             end
+            filter_func = function(filename)
+                for _, pattern in ipairs(test_patterns) do
+                    if filename:match(pattern) then
+                        return true
+                    end
+                end
+                return false
+            end
         end
-
-        local function find_src(filename)
-            return filename == src_name
-        end
-
-        local filter_func = is_test(base_bufname) and find_src or find_test
 
         local path = '.'
         for fname, ftype in vim.fs.dir(path) do

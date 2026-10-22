@@ -265,6 +265,64 @@ vim.keymap.set('n', '<leader>r', function()
     end)
 end, { noremap = true, silent = true, desc = 'Resolve the comment thread under the cursor' })
 
+--- Map a new-side (buffer) line number to its corresponding old/base-side line
+--- number through a single diff hunk.
+---@param hunk table {start_a, count_a, start_b, count_b}
+---@param new_line integer
+---@return integer old_line
+local function map_new_to_old(hunk, new_line)
+    local start_a, count_a, start_b = hunk[1], hunk[2], hunk[3]
+    if count_a == 0 then
+        -- Pure insertion relative to the old/base side: anchor on the nearest old line.
+        return math.max(start_a, 1)
+    end
+    local offset = new_line - start_b
+    offset = math.max(offset, 0)
+    offset = math.min(offset, count_a - 1)
+    return start_a + offset
+end
+
+--- Map a selected range in the current buffer to the diff hunk(s) it overlaps,
+--- discarding every unrelated hunk elsewhere in the file, and return the anchor
+--- range (old/base-side line numbers) plus the exact suggestion lines to send.
+--- When the selection spans more than one hunk, the anchor range is merged from
+--- the first to the last overlapping hunk so the whole selection is covered.
+---@param hunks table vim.diff() result_type='indices' hunks
+---@param new_lines string[] current buffer lines
+---@param range table {line_start, line_end} selection in buffer/new-side coordinates
+---@return table? anchor_range
+---@return string[]? suggestion_lines
+local function resolve_suggestion(hunks, new_lines, range)
+    local sel_start, sel_end = range[1], range[2]
+
+    local matches = {}
+    for _, hunk in ipairs(hunks) do
+        local start_b, count_b = hunk[3], hunk[4]
+        local span_end = start_b + math.max(count_b, 1) - 1
+        if start_b <= sel_end and span_end >= sel_start then
+            table.insert(matches, hunk)
+        end
+    end
+
+    if #matches == 0 then
+        vim.notify('No changes detected in selection, posting plain comment', vim.log.levels.INFO, { title = 'GH' })
+        return nil, nil
+    end
+
+    local anchor_start = map_new_to_old(matches[1], sel_start)
+    local anchor_end = map_new_to_old(matches[#matches], sel_end)
+    if anchor_end < anchor_start then
+        anchor_end = anchor_start
+    end
+
+    local suggestion_lines = {}
+    for i = sel_start, sel_end do
+        table.insert(suggestion_lines, new_lines[i] or '')
+    end
+
+    return { anchor_start, anchor_end }, suggestion_lines
+end
+
 --- @param opts Command.Opts
 vim.api.nvim_create_user_command('Comment', function(opts)
     local filename = vim.api.nvim_buf_get_name(0)
@@ -276,17 +334,55 @@ vim.api.nvim_create_user_command('Comment', function(opts)
         range = { opts.line1, opts.line2 }
     end
 
+    if opts.bang and not range then
+        vim.notify(
+            'A visual/line range is required to build a suggested change',
+            vim.log.levels.ERROR,
+            { title = 'GH' }
+        )
+        return
+    end
+
     local comment = vim.fn.input 'Add comment: '
     if not comment or comment == '' then
         return
     end
 
-    require('utils.gh').add_file_comment(filename, comment, range, nil, function(_)
-        vim.notify(string.format('Comment added to %s', filename), vim.log.levels.INFO, { title = 'GH' })
+    local gh = require 'utils.gh'
+    local bufnr = vim.api.nvim_get_current_buf()
+
+    local function send_comment(anchor_range, suggestion_lines)
+        gh.add_file_comment(
+            filename,
+            comment,
+            { range = anchor_range or range, suggestion = suggestion_lines },
+            function(_)
+                vim.notify(string.format('Comment added to %s', filename), vim.log.levels.INFO, { title = 'GH' })
+            end
+        )
+    end
+
+    if not opts.bang then
+        send_comment(nil, nil)
+        return
+    end
+
+    gh.get_pr_head_sha(nil, nil, nil, function(sha)
+        require('utils.git').get_content({ filename = filename, revision = sha }, function(old_lines)
+            local new_lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+            local hunks = vim.diff(
+                table.concat(old_lines, '\n'),
+                table.concat(new_lines, '\n'),
+                { result_type = 'indices', algorithm = 'minimal', linematch = true }
+            )
+            send_comment(resolve_suggestion(hunks, new_lines, range))
+        end)
     end)
 end, {
+    bang = true,
     range = true,
-    desc = 'Add a PR review comment to the current file (optionally on a visual/line range)',
+    desc = 'Add a PR review comment to the current file (optionally on a visual/line range,'
+        .. ' or a suggested change with !)',
 })
 
 --- @param opts Command.Opts

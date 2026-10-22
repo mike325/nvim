@@ -457,6 +457,7 @@ vim.api.nvim_create_autocmd('FileType', {
         -- NOTE: should this look in the local path instead of the whole directory?
         if bufname ~= '' and not vim.g.alternates[bufname] then
             require('threads.related').async_lookup_alternate()
+            require('threads.related').async_lookup_tests()
         end
     end,
 })

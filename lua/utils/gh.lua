@@ -426,14 +426,33 @@ function M.get_pr_head_sha(owner, repo_name, pr_num, callback)
     end
 end
 
-function M.add_file_comment(file, comment, range, pr, callback)
+--- Add a PR review comment to a file, optionally anchored to a line range and/or
+--- rendered as a GitHub suggested-change.
+---@param file string path of the file to comment on (relative or virtual buffer name)
+---@param comment string comment body text
+---@param opts table? { range: table?, pr: (string|number)?, suggestion: string[]? }
+---@param opts.range table? {line_start, line_end} line range to anchor the comment to (1-indexed, side=RIGHT)
+---@param opts.pr (string|number)? PR number/id to comment on; defaults to the PR for the current branch
+---@param opts.suggestion string[]? exact replacement lines for `opts.range`; requires `opts.range` to be set
+---@param callback function? async callback receiving the gh command output
+function M.add_file_comment(file, comment, opts, callback)
+    opts = opts or {}
     vim.validate {
         file = { file, 'string' },
         comment = { comment, 'string' },
-        range = { range, 'table', true },
-        pr = { pr, { 'string', 'number' }, true },
+        range = { opts.range, 'table', true },
+        pr = { opts.pr, { 'string', 'number' }, true },
+        suggestion = { opts.suggestion, 'table', true },
         callback = { callback, 'function', true },
     }
+
+    local pr = opts.pr
+    local range = opts.range
+
+    if opts.suggestion then
+        assert(range, debug.traceback 'opts.range is required when opts.suggestion is provided')
+        comment = '```suggestion\n' .. table.concat(opts.suggestion, '\n') .. '\n```' .. '\n\n' .. comment
+    end
 
     local cwd = vim.fs.normalize(vim.uv.cwd() or '.')
     file = require('utils.buffers').convert_virtual_fname(file)

@@ -570,7 +570,13 @@ function M.alternate(opts)
         end
 
         if #candidates > 0 then
-            alternates[buf] = vim.list.unique(candidates)
+            candidates = vim.list.unique(candidates)
+            alternates[buf] = candidates
+            for _, candidate in ipairs(candidates) do
+                local real_candidate = vim.uv.fs_realpath(candidate)
+                alternates[real_candidate] = alternates[real_candidate] or {}
+                vim.list_extend(alternates[real_candidate], { require('utils.files').remove_cwd_from_filepath(buf) })
+            end
             vim.g.alternates = alternates
         end
     else
@@ -630,6 +636,14 @@ function M.alternate_test(opts)
         candidates = opts.candidates or {}
         if #candidates > 0 then
             alternates[opts.key] = candidates
+            for _, candidate in ipairs(candidates) do
+                local real_candidate = vim.uv.fs_realpath(candidate)
+                alternates[real_candidate] = alternates[real_candidate] or {}
+                vim.list_extend(
+                    alternates[real_candidate],
+                    { require('utils.files').remove_cwd_from_filepath(opts.buf) }
+                )
+            end
             vim.g.tests = alternates
         end
     else
