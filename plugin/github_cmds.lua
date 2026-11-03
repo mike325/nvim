@@ -146,7 +146,17 @@ vim.api.nvim_create_user_command('PR', function(opts)
     local gh = require 'utils.gh'
 
     if subcmd == 'create' or subcmd == 'open' then
-        pr_create(vim.list_slice(args, 2), opts.bang)
+        local ready = args[2] == 'ready'
+        if ready then
+            table.remove(args, 2)
+        end
+        if opts.bang then
+            require('utils.git').create_remote_branch(nil, function(_)
+                pr_create(vim.list_slice(args, 2), ready)
+            end)
+        else
+            pr_create(vim.list_slice(args, 2), ready)
+        end
     elseif subcmd == 'ready' or subcmd == 'draft' then
         local is_ready = subcmd == 'ready'
         gh.pr_ready(is_ready, function(_)
@@ -207,7 +217,6 @@ end, {
     complete = comp_utils.get_completion({
         'checkout',
         'review',
-        'create',
         'ready',
         'draft',
         'approve',
@@ -219,6 +228,9 @@ end, {
     }, {
         ['view'] = function(_)
             return { 'current' }
+        end,
+        ['create'] = function(_)
+            return { 'ready' }
         end,
     }, true),
     desc = 'Administer GitHub PRs',

@@ -73,7 +73,7 @@ local filename = {
             -- TODO: Cut this to respect the size
             name = vim.fn.bufname(buf)
             if name:match('^' .. cwd) then
-                name = name:gsub('^' .. cwd, '')
+                name = require('utils.files').remove_cwd_from_filepath(name)
                 name = name:sub(1, 1) == separator and name:sub(2, #name) or name
             end
         end

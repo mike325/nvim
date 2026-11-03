@@ -541,6 +541,40 @@ function M.get_branch(callback)
     end)
 end
 
+function M.push_branch(args, callback)
+    vim.validate { args = { args, 'table', true } }
+    vim.validate { callback = { callback, 'function', true } }
+
+    local gitcmd = 'push'
+    if not callback then
+        return exec_gitcmd(gitcmd, args)
+    end
+
+    exec_gitcmd(gitcmd, args, function(output)
+        callback(output)
+    end)
+end
+
+function M.create_remote_branch(remote, callback)
+    vim.validate { remote = { remote, 'string', true } }
+    vim.validate { callback = { callback, 'function', true } }
+
+    remote = remote or 'origin'
+    local args = { '--set-upstream', remote }
+    if not callback then
+        local current_branch = M.get_branch()
+        table.insert(args, current_branch)
+        return M.push_branch(args)
+    end
+
+    M.get_branch(function(current_branch)
+        table.insert(args, current_branch)
+        M.push_branch(args, function(output)
+            callback(output)
+        end)
+    end)
+end
+
 function M.get_branches(remote, callback)
     vim.validate { remote = { remote, { 'string', 'boolean' }, true } }
     vim.validate { callback = { callback, 'function', true } }
@@ -702,15 +736,11 @@ function M.get_content(opts, callback)
     local filename = opts.filename
     local revision = opts.revision or opts.object
 
-    local sys = require 'sys'
-
     local gitcmd = 'show'
     local args
     if filename then
-        local cwd = vim.fs.normalize(vim.uv.cwd() or '.')
-        cwd = sys.name == 'window' and string.format('%s:%s', (cwd:sub(1, 1):lower()), (cwd:sub(3))) or cwd
         filename = vim.fs.normalize(filename)
-        filename = (filename:gsub(string.format('^%s/', vim.pesc(cwd)), ''))
+        filename = require('utils.files').remove_cwd_from_filepath(filename)
 
         args = { string.format('%s:%s', revision or '', filename) }
     else

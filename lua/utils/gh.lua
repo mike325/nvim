@@ -454,10 +454,9 @@ function M.add_file_comment(file, comment, opts, callback)
         comment = '```suggestion\n' .. table.concat(opts.suggestion, '\n') .. '\n```' .. '\n\n' .. comment
     end
 
-    local cwd = vim.fs.normalize(vim.uv.cwd() or '.')
     file = require('utils.buffers').convert_virtual_fname(file)
     file = vim.fs.normalize(file)
-    file = (file:gsub(string.format('^%s/', vim.pesc(cwd)), ''))
+    file = require('utils.files').remove_cwd_from_filepath(file)
 
     local ghcmd = 'api'
 
@@ -523,10 +522,9 @@ function M.pr_mark_view(opts, callback)
 
     local pr = opts.pr
     local filename = opts.filename or vim.api.nvim_buf_get_name(0)
-    local cwd = vim.fs.normalize(vim.uv.cwd() or '.')
     filename = require('utils.buffers').convert_virtual_fname(filename)
     filename = vim.fs.normalize(filename)
-    filename = (filename:gsub(string.format('^%s/', vim.pesc(cwd)), ''))
+    filename = require('utils.files').remove_cwd_from_filepath(filename)
 
     local query = 'mutation($pr:ID!,$path:String!){%s(input:{pullRequestId:$pr,path:$path}){clientMutationId}}'
     if opts.view == false then

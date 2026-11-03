@@ -64,7 +64,7 @@ vim.keymap.set('n', '^', '0', { noremap = true })
 
 vim.keymap.set('n', 'gV', '`[v`]', { noremap = true })
 
-vim.keymap.set('t', '<C-\\><C-\\>', '<C-\\><C-n>', { noremap = true })
+vim.keymap.set('t', '<C-q>', '<C-\\><C-n>', { noremap = true })
 vim.keymap.set('n', '<BS>', '<C-o>', { noremap = true, silent = true })
 
 vim.keymap.set('n', 'n', function()
@@ -281,8 +281,7 @@ vim.keymap.set('n', '<leader>L', function()
 end, { noremap = true, silent = true, desc = 'Add current buffer to the loclist' })
 
 vim.keymap.set('n', '<leader>D', function()
-    local cwd = vim.pesc(vim.uv.cwd() .. '/')
-    local arg = (vim.api.nvim_buf_get_name(0):gsub(cwd, ''))
+    local arg = require('utils.files').remove_cwd_from_filepath(vim.api.nvim_buf_get_name(0))
     RELOAD('utils.arglist').delete { arg }
 end, { noremap = true, silent = true, desc = 'Delete current buffer to the arglist' })
 

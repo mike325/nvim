@@ -54,15 +54,14 @@ end
 function M.edit(args)
     local utils = require 'utils.files'
     local globs = args.fargs
-    local cwd = vim.pesc(vim.uv.cwd() .. '/')
     for _, g in ipairs(globs) do
         if utils.is_file(g) then
-            vim.cmd.edit((g:gsub(cwd, '')))
+            vim.cmd.edit(utils.remove_cwd_from_filepath(g))
         elseif g:match '%*' then
             local files = vim.fn.glob(g, false, true, false)
             for _, f in ipairs(files) do
                 if utils.is_file(f) then
-                    vim.cmd.edit((f:gsub(cwd, '')))
+                    vim.cmd.edit(utils.remove_cwd_from_filepath(f))
                 end
             end
         end

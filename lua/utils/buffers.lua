@@ -533,10 +533,9 @@ function M.open_changes(opts)
                 local utils = require 'utils.files'
                 return utils.is_file(filename) and not blacklist[utils.extension(filename)]
             end, files)
-            local cwd = vim.pesc(require('utils.files').getcwd()) .. '/'
             for idx, filename in ipairs(files) do
                 -- NOTE: using badd since `:edit` load every buffer and `bufadd()` set buffers as hidden
-                filename = filename:gsub('^' .. cwd, '')
+                filename = require('utils.files').remove_cwd_from_filepath(filename)
                 vim.cmd.badd(filename)
                 files[idx] = filename
             end
@@ -628,10 +627,9 @@ function M.open_conflicts(opts)
     require('utils.git').status(function(status)
         if next(status.conflict) ~= nil then
             local conflicts = vim.tbl_keys(status.conflict)
-            local cwd = vim.pesc(require('utils.files').getcwd()) .. '/'
             for idx, filename in ipairs(conflicts) do
                 -- NOTE: using badd since `:edit` load every buffer and `bufadd()` set buffers as hidden
-                filename = filename:gsub('^' .. cwd, '')
+                filename = require('utils.files').remove_cwd_from_filepath(filename)
                 vim.cmd.badd(filename)
                 conflicts[idx] = filename
             end
@@ -681,10 +679,8 @@ function M.push_tag(args)
     assert(buf or filename, debug.traceback 'Missing both, buf number and filename')
     assert(args.cmd or args.pos, debug.traceback 'Missing both, position and cmd')
 
-    local cwd = vim.pesc(vim.uv.cwd()) .. '/'
-
     if not buf then
-        filename = args.filename:gsub('^' .. cwd, '')
+        filename = require('utils.files').remove_cwd_from_filepath(args.filename)
         buf = vim.fn.bufadd(filename)
     end
 

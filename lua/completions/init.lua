@@ -174,10 +174,9 @@ completions = vim.tbl_extend('force', completions, {
     end,
     buflist = function(arglead, cmdline, cursorpos)
         local utils = require 'completions.utils'
-        local cwd = vim.pesc(vim.uv.cwd() .. '/')
         local buffers = vim.iter(vim.api.nvim_list_bufs())
             :map(function(buf)
-                return (vim.api.nvim_buf_get_name(buf):gsub(cwd, ''))
+                return require('utils.files').remove_cwd_from_filepath(vim.api.nvim_buf_get_name(buf))
             end)
             :filter(function(bufname)
                 return bufname ~= '' and not require('utils.buffers').is_virtual_buf(bufname)

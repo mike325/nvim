@@ -8,9 +8,7 @@ if not nvim.plugins['vim-fugitive'] then
             return
         end
 
-        local cwd = vim.pesc(vim.uv.cwd() .. '/')
-        filename = (filename:gsub('^' .. cwd, ''))
-
+        filename = require('utils.files').remove_cwd_from_filepath(filename)
         vim.cmd.write { filename, bang = opts.bang }
         require('utils.git').exec.add(filename)
     end, { bang = true, nargs = '?', complete = 'file' })

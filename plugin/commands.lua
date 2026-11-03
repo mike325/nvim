@@ -736,10 +736,10 @@ nvim.command.set('ArgAddBuf', function(opts)
         table.insert(args, '%')
     elseif #args == 1 and args[1]:match '%*' then
         local pattern = vim.glob.to_lpeg(args[1])
-        local cwd = vim.pesc(vim.uv.cwd() .. '/')
         local buffers = vim.iter(vim.api.nvim_list_bufs())
             :map(function(buf)
-                return (vim.api.nvim_buf_get_name(buf):gsub(cwd, ''))
+                local bufname = vim.api.nvim_buf_get_name(buf)
+                return require('utils.files').remove_cwd_from_filepath(bufname)
             end)
             :filter(function(bufname)
                 return bufname ~= ''
@@ -793,13 +793,12 @@ nvim.command.set('RemoveForeignMarks', function()
     local deleted_marks = 0
     local marks = RELOAD('utils.marks').get_global_marks()
     if next(marks) ~= nil then
-        local cwd = vim.pesc(vim.uv.cwd() or '.')
         for letter, mark in pairs(marks) do
-            local filename = (mark.filename:gsub(cwd, ''))
+            local filename = require('utils.files').remove_cwd_from_filepath(mark.filename)
             if utils.is_file(filename) then
                 filename = utils.realpath(filename)
             end
-            if not utils.is_file(filename) or not filename:match('^' .. cwd) then
+            if not utils.is_file(filename) or not filename:match('^' .. vim.pesc(vim.fs.normalize(vim.uv.cwd()))) then
                 vim.api.nvim_del_mark(letter)
                 deleted_marks = deleted_marks + 1
             end

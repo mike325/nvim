@@ -43,7 +43,6 @@ function M.add(files, clear)
     --     label = vim.fs.basename(vim.v.this_session)
     -- end
 
-    local cwd = vim.pesc(require('utils.files').getcwd()) .. '/'
     ---@cast files table
     for _, filename in ipairs(files) do
         if type(filename) == type '' then
@@ -53,7 +52,7 @@ function M.add(files, clear)
                 filename = vim.fn.bufname(buf)
             end
             if require('utils.files').is_file(filename) or buf ~= -1 then
-                filename = (filename:gsub('^' .. cwd, ''))
+                filename = require('utils.files').remove_cwd_from_filepath(filename)
                 if buf == -1 then
                     vim.cmd.badd(filename)
                 end
@@ -68,7 +67,7 @@ function M.add(files, clear)
                 error(debug.traceback('Invalid bufnr: ' .. buf))
             end
             local bufname = vim.fn.bufname(buf)
-            vim.cmd.argadd(vim.fs.normalize((bufname:gsub('^' .. cwd, ''))))
+            vim.cmd.argadd(vim.fs.normalize(require('utils.files').remove_cwd_from_filepath(bufname)))
             -- if label then
             --     require('configs.mini.utils').add_file_to_label(label, bufname)
             -- end
@@ -99,7 +98,7 @@ end
 function M.delete(args)
     if type(args) == type '' then
         args = {
-            args --[[@as string]],
+            args,--[[@as string]]
         }
     end
 

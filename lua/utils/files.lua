@@ -1045,10 +1045,10 @@ function M.find_in_dir(args)
         path = vim.api.nvim_buf_get_name(0)
     end
 
-    local cwd = vim.uv.cwd()
-    if path ~= cwd then
-        ---@cast cwd string
-        path = path:gsub(vim.pesc(cwd) .. '/', ''):gsub('/.*', '')
+    local cwd = vim.uv.cwd() ---@cast cwd string
+    if vim.fs.normalize(path) ~= vim.fs.normalize(cwd) then
+        path = M.remove_cwd_from_filepath(path)
+        path = (path:gsub('/.*', ''))
     end
 
     local pattern = args.pattern
@@ -1097,6 +1097,11 @@ end
 function M.remove_cwd_from_filepath(fname)
     vim.validate { fname = { fname, 'string' } }
     local cwd = vim.fs.normalize(vim.uv.cwd() or '.')
+    -- local separator = M.separator()
+    if is_windows then
+        cwd = cwd:match '^%w:' and string.format('%s:%s', (cwd:sub(1, 1):lower()), (cwd:sub(3))) or cwd
+        fname = fname:match '^%w:' and string.format('%s:%s', (fname:sub(1, 1):lower()), (fname:sub(3))) or fname
+    end
     return (fname:gsub(string.format('^%s/', vim.pesc(cwd)), ''))
 end
 

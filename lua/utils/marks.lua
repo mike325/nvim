@@ -58,10 +58,9 @@ function M.marks_to_quickfix(opts)
     opts = opts or {}
     local marks = M.get_global_marks()
     if next(marks) ~= nil then
-        local cwd = vim.pesc(vim.uv.cwd() .. '/')
         local items = {}
         for _, mark in pairs(marks) do
-            local filename = (mark.filename:gsub('^' .. cwd, ''))
+            local filename = require('utils.files').remove_cwd_from_filepath(mark.filename)
             local item = {
                 filename = filename,
                 text = filename,
@@ -101,10 +100,9 @@ function M.load_marks(opts)
         local buf = vim.api.nvim_get_current_buf()
 
         local marks = require('utils.files').read_json(loc)
-        local cwd = vim.pesc(vim.uv.cwd() .. '/')
 
         for letter, mark in pairs(marks) do
-            local filename = (mark.filename:gsub(cwd, ''))
+            local filename = require('utils.files').remove_cwd_from_filepath(mark.filename)
             local mark_buf = vim.fn.bufadd(filename)
             vim.fn.bufload(mark_buf)
 

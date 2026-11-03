@@ -16,7 +16,6 @@ function M.add_file_to_label(label, file)
 
     local mini_visits = _G['MiniVisits'] or vim.F.npcall(require, 'mini.visits')
     if mini_visits then
-        local cwd = vim.pesc(vim.uv.cwd() .. '/')
         if type(file) ~= type {} then
             file = { file }
         end
@@ -24,7 +23,7 @@ function M.add_file_to_label(label, file)
             if type(f) == type(0) then
                 f = vim.api.nvim_buf_get_name(f)
             end
-            mini_visits.add_label(label, (f:gsub('^' .. cwd, '')))
+            mini_visits.add_label(label, require('utils.files').remove_cwd_from_filepath(f))
         end
     end
 end

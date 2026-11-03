@@ -345,8 +345,7 @@ function M.diff_files(args)
         else
             vim.cmd.vsplit()
         end
-        local cwd = vim.pesc(vim.uv.cwd() .. '/')
-        vim.cmd.edit((f:gsub(cwd, '')))
+        vim.cmd.edit(utils.remove_cwd_from_filepath(f))
     end
 
     for _, w in ipairs(nvim.tab.list_wins(0)) do
@@ -485,19 +484,18 @@ local function select_from_lst(args, prompt)
     }
 
     prompt = prompt or 'Select file: '
-    local cwd = vim.pesc(vim.uv.cwd() .. '/')
     if #args > 1 then
         vim.ui.select(
             args,
             { prompt = prompt },
             vim.schedule_wrap(function(choice)
                 if choice then
-                    vim.cmd.edit((choice:gsub(cwd, '')))
+                    vim.cmd.edit(require('utils.files').remove_cwd_from_filepath(choice))
                 end
             end)
         )
     elseif #args == 1 then
-        vim.cmd.edit((args[1]:gsub(cwd, '')))
+        vim.cmd.edit(require('utils.files').remove_cwd_from_filepath(args[1]))
     else
         vim.notify('No file found', vim.log.levels.WARN)
     end
