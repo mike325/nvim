@@ -155,22 +155,19 @@ if mini.icons then
 end
 
 if mini.visits then
-    local function select_label(label, cwd)
-        vim.validate {
-            label = { label, 'string', true },
-            cwd = { cwd, 'string', true },
-        }
-
-        local utils = require 'configs.mini.utils'
-        local sort = mini.visits.gen_sort.default { recency_weight = 0 }
-        local select_opts = { sort = sort }
-        label = label or utils.get_label()
-        if label and vim.list_contains(mini.visits.list_labels(cwd, nil), label) then
-            select_opts.filter = function(data)
-                return (data.labels or {})[label]
-            end
+    local function select_label(callback)
+        local labels = require('configs.mini.utils').get_labels(false)
+        if #labels > 0 then
+            vim.ui.select(
+                labels,
+                { prompt = 'Select label:' },
+                vim.schedule_wrap(function(choice)
+                    if choice then
+                        callback(choice)
+                    end
+                end)
+            )
         end
-        mini.visits.select_path(cwd, select_opts)
     end
 
     nvim.command.set('SelectLabel', function(opts)
@@ -179,24 +176,15 @@ if mini.visits then
             vim.t.label = label
             vim.notify('Label changed to: ' .. vim.t.label, vim.log.levels.INFO)
         else
-            local labels = require('configs.mini.utils').get_labels(false)
-            if #labels > 0 then
-                vim.ui.select(
-                    labels,
-                    { prompt = 'Select label:' },
-                    vim.schedule_wrap(function(choice)
-                        if choice then
-                            vim.t.label = choice
-                            vim.notify('Label changed to: ' .. choice, vim.log.levels.INFO)
-                        end
-                    end)
-                )
-            end
+            select_label(function(choice)
+                vim.t.label = choice
+                vim.notify('Label changed to: ' .. vim.t.label, vim.log.levels.INFO)
+            end)
         end
     end, { bang = true, nargs = '?', complete = completions.local_labels, desc = 'Select Label for the current tab' })
 
-    nvim.command.set('CreateLabel', function(opts)
-        if opts.args == '' then
+    local function create_label(name, callback)
+        if not name or name == '' then
             vim.ui.input({
                 prompt = 'Enter label > ',
             }, function(input)
@@ -205,22 +193,36 @@ if mini.visits then
                     return
                 end
                 mini.visits.add_label(input)
+                if callback then
+                    callback(input)
+                end
             end)
         else
-            mini.visits.add_label(opts.args)
+            mini.visits.add_label(name)
+            if callback then
+                callback(name)
+            end
         end
+    end
+
+    nvim.command.set('CreateLabel', function(opts)
+        create_label(opts.args)
     end, { nargs = '?', desc = 'Create a new label' })
 
     nvim.command.set(
         'Arglist2Label',
         function(opts)
             if vim.fn.argc() == 0 then
+                vim.notify('Empty Arglist', vim.log.levels.WARN, { title = 'Arglist2Label' })
                 return
             end
 
             local utils = require 'configs.mini.utils'
             local label = opts.args ~= '' and opts.args or utils.get_label()
             if not label or label == '' then
+                create_label(nil, function(new_label)
+                    utils.add_file_to_label(new_label, vim.fn.argv())
+                end)
                 return
             end
 
@@ -230,14 +232,22 @@ if mini.visits then
     )
 
     nvim.command.set('Label2Arglist', function(opts)
+        local function migrate_label(label)
+            local utils = require 'configs.mini.utils'
+            local paths = utils.get_labeled_files(label, true)
+            require('utils.arglist').add(paths, opts.bang)
+        end
+
         local utils = require 'configs.mini.utils'
         local label = opts.args ~= '' and opts.args or utils.get_label()
         if not label or label == '' then
+            select_label(function(choice)
+                migrate_label(choice)
+            end)
             return
         end
 
-        local paths = utils.get_labeled_files(label, true)
-        require('utils.arglist').add(paths, opts.bang)
+        migrate_label(label)
     end, {
         bang = true,
         nargs = '?',
@@ -246,18 +256,28 @@ if mini.visits then
     })
 
     nvim.command.set('Label2Qf', function(opts)
+        local function migrate_label(label)
+            local utils = require 'configs.mini.utils'
+            local paths = utils.get_labeled_files(label, true)
+            require('utils.qf').dump_files(paths, {
+                open = true,
+                jump = false,
+                title = label,
+            })
+        end
+
         local utils = require 'configs.mini.utils'
         local label = opts.args ~= '' and opts.args or utils.get_label()
         if not label or label == '' then
+            select_label(function(choice)
+                migrate_label(choice)
+            end)
             return
         end
 
-        local paths = utils.get_labeled_files(label, true)
-        require('utils.qf').dump_files(paths, {
-            open = true,
-            jump = false,
-            title = label,
-        })
+        select_label(function(choice)
+            migrate_label(choice)
+        end)
     end, {
         bang = true,
         nargs = '?',
@@ -285,7 +305,17 @@ if mini.visits then
     vim.keymap.set('n', '<leader>\\', function(_)
         local utils = require 'configs.mini.utils'
         local label = utils.get_label()
-        select_label(label, label and '' or vim.uv.cwd())
+
+        local cwd = vim.uv.cwd()
+        local sort = mini.visits.gen_sort.default { recency_weight = 0 }
+        local select_opts = { sort = sort }
+        label = label or utils.get_label()
+        if label and vim.list_contains(mini.visits.list_labels(cwd, nil), label) then
+            select_opts.filter = function(data)
+                return (data.labels or {})[label]
+            end
+        end
+        mini.visits.select_path(cwd, select_opts)
     end, { desc = 'Select a file from either session, tab or cwd label' })
 
     vim.keymap.set('n', '<leader>E', function(_)

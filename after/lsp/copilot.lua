@@ -87,6 +87,24 @@ else
     cmd = { copilot_lsp, '--stdio' }
 end
 
+local settings = {
+    telemetry = {
+        telemetryLevel = 'all',
+    },
+}
+
+if vim.env.GITHUB_ENTERPRISE_URL then
+    settings['github-enterprise'] = { uri = vim.env.GITHUB_ENTERPRISE_URL }
+end
+
+-- if vim.env.http_proxy then
+--     settings.http = {
+--         proxy = vim.env.http_proxy,
+--         proxyStrictSSL = true,
+--         -- proxyKerberosServicePrincipal = "spn"
+--     }
+-- end
+
 ---@type vim.lsp.Config
 return {
     cmd = cmd,
@@ -101,11 +119,8 @@ return {
             version = tostring(vim.version()),
         },
     },
-    settings = {
-        telemetry = {
-            telemetryLevel = 'all',
-        },
-    },
+    -- cmd_env = require('utils.network').get_proxy(),
+    settings = settings,
     on_attach = function(client, bufnr)
         vim.api.nvim_buf_create_user_command(bufnr, 'LspCopilotSignIn', function()
             sign_in(bufnr, client)
